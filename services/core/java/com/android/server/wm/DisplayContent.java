@@ -204,6 +204,7 @@ import android.os.Message;
 import android.os.PowerManager;
 import android.os.RemoteCallbackList;
 import android.os.RemoteException;
+import android.os.SystemProperties;
 import android.os.Trace;
 import android.os.UserHandle;
 import android.os.UserManager;
@@ -3183,10 +3184,25 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
     }
 
     boolean isPrivate() {
+        boolean forceExternalPrivateDisplays = SystemProperties.getBoolean(
+                "persist.force.external_private_displays", false);
+        boolean forceDisableExternalPrivateDisplays = SystemProperties.getBoolean(
+                "persist.force.disable.external_private_displays", false);
+        if (forceExternalPrivateDisplays && mDisplayInfo.type == Display.TYPE_EXTERNAL) {
+            return true;
+        }
+        if (forceDisableExternalPrivateDisplays && mDisplayInfo.type == Display.TYPE_EXTERNAL) {
+            return false;
+        }
         return (mDisplay.getFlags() & FLAG_PRIVATE) != 0;
     }
 
     boolean isTrusted() {
+        boolean forceExternalTrustedDisplays = SystemProperties.getBoolean(
+                "persist.force.external_trusted_displays", false);
+        if (forceExternalTrustedDisplays && mDisplayInfo.type == Display.TYPE_EXTERNAL) {
+            return true;
+        }
         return mDisplay.isTrusted();
     }
 

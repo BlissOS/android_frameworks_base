@@ -33,6 +33,7 @@ import android.annotation.Nullable;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManagerInternal;
+import android.os.SystemProperties;
 import android.util.ArraySet;
 import android.util.CopyOnWriteSparseArray;
 import android.util.IndentingPrintWriter;
@@ -322,6 +323,7 @@ final class LogicalDisplay {
         DisplayInfo info = new DisplayInfo();
         copyDisplayInfoFields(info, mBaseDisplayInfo, mOverrideDisplayInfo,
                 WM_OVERRIDE_FIELDS);
+        applyForcedDisplayFlags(info);
         if (info.supportedModes.length > 0) {
             mDisplayInfoCache.put(info.displayId,
                     new CachedDisplayInfo(mIsEnabled, info, mFrameRateOverrides));
@@ -1330,4 +1332,55 @@ final class LogicalDisplay {
             boolean isEnabled,
             DisplayInfo info,
             DisplayEventReceiver.FrameRateOverride[] frameRateOverrides) { }
+
+    /**
+     * Applies persist.* display flag overrides to the published {@link DisplayInfo}.
+     */
+    private static void applyForcedDisplayFlags(DisplayInfo info) {
+        if (SystemProperties.getBoolean("persist.force.secure_displays", false)) {
+            info.flags |= Display.FLAG_SECURE;
+        }
+        if (SystemProperties.getBoolean("persist.force.supports_protected_displays", false)) {
+            info.flags |= Display.FLAG_SUPPORTS_PROTECTED_BUFFERS;
+        }
+        if (SystemProperties.getBoolean("persist.force.presentation_displays", false)) {
+            info.flags |= Display.FLAG_PRESENTATION;
+        }
+        if (SystemProperties.getBoolean("persist.force.scaling_disabled_displays", false)) {
+            info.flags |= Display.FLAG_SCALING_DISABLED;
+        }
+        if (SystemProperties.getBoolean("persist.force.cswik_displays", false)) {
+            info.flags |= Display.FLAG_CAN_SHOW_WITH_INSECURE_KEYGUARD;
+        }
+        if (SystemProperties.getBoolean("persist.force.sssd_displays", false)) {
+            info.flags |= Display.FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS;
+        }
+        if (SystemProperties.getBoolean("persist.force.trusted_displays", false)) {
+            info.flags |= Display.FLAG_TRUSTED;
+        }
+        if (SystemProperties.getBoolean("persist.force.private_displays", false)) {
+            info.flags |= Display.FLAG_PRIVATE;
+            info.removeMode = Display.REMOVE_MODE_DESTROY_CONTENT;
+        }
+
+        if (SystemProperties.getBoolean("persist.force.disable.private_displays", false)) {
+            info.flags &= ~Display.FLAG_PRIVATE;
+            info.removeMode = Display.REMOVE_MODE_MOVE_CONTENT_TO_PRIMARY;
+        }
+
+        if (info.type == Display.TYPE_EXTERNAL) {
+            if (SystemProperties.getBoolean("persist.force.external_private_displays", false)) {
+                info.flags |= Display.FLAG_PRIVATE;
+                info.removeMode = Display.REMOVE_MODE_DESTROY_CONTENT;
+            }
+            if (SystemProperties.getBoolean("persist.force.disable.external_private_displays",
+                    false)) {
+                info.flags &= ~Display.FLAG_PRIVATE;
+                info.removeMode = Display.REMOVE_MODE_MOVE_CONTENT_TO_PRIMARY;
+            }
+            if (SystemProperties.getBoolean("persist.force.external_trusted_displays", false)) {
+                info.flags |= Display.FLAG_TRUSTED;
+            }
+        }
+    }
 }
