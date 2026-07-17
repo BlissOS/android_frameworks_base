@@ -92,6 +92,7 @@ final class LogicalDisplay {
     // 'adb shell setprop log.tag.LogicalDisplay DEBUG && adb reboot'
     private static final boolean DEBUG = DebugUtils.isDebuggable(TAG);
 
+    private static final String BASS_DESKTOP_UI_BOOT_PROPERTY = "ro.boot.bass.desktopui";
     // The layer stack we use when the display has been blanked to prevent any
     // of its content from appearing.
     private static final int BLANK_LAYER_STACK = -1;
@@ -1110,7 +1111,8 @@ final class LogicalDisplay {
         // See DisplayDeviceInfo#FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS.
         final boolean shouldAlwaysShowSysDecors =
                 (mPrimaryDisplayDevice.getDisplayDeviceInfoLocked().flags
-                        & DisplayDeviceInfo.FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS) != 0;
+                        & DisplayDeviceInfo.FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS) != 0
+                || shouldForceSystemDecorations();
         if (shouldAlwaysShowSysDecors) {
             return true;
         }
@@ -1334,7 +1336,8 @@ final class LogicalDisplay {
             DisplayEventReceiver.FrameRateOverride[] frameRateOverrides) { }
 
     /**
-     * Applies persist.* display flag overrides to the published {@link DisplayInfo}.
+     * Applies persistent display flag overrides and early Desktop UI boot policy to the published
+     * {@link DisplayInfo}.
      */
     private static void applyForcedDisplayFlags(DisplayInfo info) {
         if (SystemProperties.getBoolean("persist.force.secure_displays", false)) {
@@ -1352,7 +1355,7 @@ final class LogicalDisplay {
         if (SystemProperties.getBoolean("persist.force.cswik_displays", false)) {
             info.flags |= Display.FLAG_CAN_SHOW_WITH_INSECURE_KEYGUARD;
         }
-        if (SystemProperties.getBoolean("persist.force.sssd_displays", false)) {
+        if (shouldForceSystemDecorations()) {
             info.flags |= Display.FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS;
         }
         if (SystemProperties.getBoolean("persist.force.trusted_displays", false)) {
@@ -1378,9 +1381,19 @@ final class LogicalDisplay {
                 info.flags &= ~Display.FLAG_PRIVATE;
                 info.removeMode = Display.REMOVE_MODE_MOVE_CONTENT_TO_PRIMARY;
             }
-            if (SystemProperties.getBoolean("persist.force.external_trusted_displays", false)) {
+            if (SystemProperties.getBoolean("persist.force.external_trusted_displays", false)
+                    || isBassDesktopUiBoot()) {
                 info.flags |= Display.FLAG_TRUSTED;
             }
         }
+    }
+
+    private static boolean shouldForceSystemDecorations() {
+        return SystemProperties.getBoolean("persist.force.sssd_displays", false)
+                || isBassDesktopUiBoot();
+    }
+
+    private static boolean isBassDesktopUiBoot() {
+        return SystemProperties.getBoolean(BASS_DESKTOP_UI_BOOT_PROPERTY, false);
     }
 }

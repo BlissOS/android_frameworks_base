@@ -237,6 +237,7 @@ public enum DesktopExperienceFlags {
     private static Map<String, DesktopExperienceFlag> sDynamicFlags = new ArrayMap<>(10);
 
     public static final String SYSTEM_PROPERTY_NAME = "persist.wm.debug.desktop_experience_devopts";
+    private static final String BASS_DESKTOP_UI_BOOT_PROPERTY = "ro.boot.bass.desktopui";
     public static final String SYSTEM_PROPERTY_OVERRIDE_PREFIX =
             "persist.wm.debug.desktop_experience.add_dev_option.";
 
@@ -315,6 +316,13 @@ public enum DesktopExperienceFlags {
 
     /** Returns whether the toggle is overridden by the relevant system property.. */
     private static boolean isToggleOverriddenBySystem() {
+        // Bass Desktop UI boot profiles must enable topology and connected-display input before
+        // system_server and Settings cache their desktop-experience flag state. The persistent
+        // developer-option property is applied by vendor scripts too late for the first boot.
+        if (SystemProperties.getBoolean(BASS_DESKTOP_UI_BOOT_PROPERTY, false)) {
+            return true;
+        }
+
         // We never override if display content mode management is enabled (except when desktop
         // mode dev option is enabled on the device, which indicates that the device only supports
         // desktop mode) or if the desktop experience dev option is not enabled in the build.
