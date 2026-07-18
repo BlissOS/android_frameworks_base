@@ -291,7 +291,17 @@ class ExternalDisplayPolicy {
     private boolean shouldAutoEnable(LogicalDisplay logicalDisplay) {
         return ((Build.IS_ENG || Build.IS_USERDEBUG)
                 && SystemProperties.getBoolean(ENABLE_ON_CONNECT, false))
+                // Bass Desktop / forced system decorations: boot-connected externals must stay
+                // enabled. Disabling for consent then re-enabling leaves DisplayInfo state
+                // UNKNOWN, blocks WM draw-complete, and can make SurfaceFlinger pick the external
+                // as VSync pacesetter, coupling blanking across both displays.
+                || (isBassDesktopExtendedBoot() && mFlags.isDisplayContentModeManagementEnabled())
                 || mLogicalDisplayMapper.isEnabledInLayoutLocked(logicalDisplay);
+    }
+
+    private static boolean isBassDesktopExtendedBoot() {
+        return SystemProperties.getBoolean("ro.boot.bass.desktopui", false)
+                || SystemProperties.getBoolean("persist.force.sssd_displays", false);
     }
 
     @GuardedBy("mSyncRoot")
