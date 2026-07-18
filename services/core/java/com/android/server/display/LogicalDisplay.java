@@ -31,6 +31,7 @@ import static com.android.server.wm.utils.DisplayInfoOverrides.copyDisplayInfoFi
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.graphics.Point;
+import android.window.DesktopExperienceFlags;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManagerInternal;
 import android.os.SystemProperties;
@@ -1355,7 +1356,13 @@ final class LogicalDisplay {
         if (SystemProperties.getBoolean("persist.force.cswik_displays", false)) {
             info.flags |= Display.FLAG_CAN_SHOW_WITH_INSECURE_KEYGUARD;
         }
-        if (shouldForceSystemDecorations()) {
+        // Keep shouldForceSystemDecorations() for canHostTasks, but do not publish
+        // FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS when content-mode management is active.
+        // Stamping that flag makes DisplayContent.allowContentModeSwitch() return false, so
+        // WindowManager never records shouldShowSystemDecors and never enrolls the display in
+        // topology (Settings topology picker + cross-display cursor break).
+        if (shouldForceSystemDecorations()
+                && !DesktopExperienceFlags.ENABLE_DISPLAY_CONTENT_MODE_MANAGEMENT.isTrue()) {
             info.flags |= Display.FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS;
         }
         if (SystemProperties.getBoolean("persist.force.trusted_displays", false)) {
