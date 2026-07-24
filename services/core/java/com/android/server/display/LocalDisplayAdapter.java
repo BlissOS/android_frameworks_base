@@ -588,9 +588,26 @@ final class LocalDisplayAdapter extends DisplayAdapter {
             DensityMapping densityMapping = getDisplayDeviceConfig().getDensityMapping();
             if (densityMapping == null) {
                 if (!mStaticDisplayInfo.isInternal) {
-                    // Return 0 for external displays as the base density will be calculated in
-                    // the LogicalDisplay.
-                    return 0;
+                    // Optional force: persist.sys.display.density_dpi.external=<dpi>
+                    int forcedDpi = SystemProperties.getInt(
+                            "persist.sys.display.density_dpi.external", 0);
+                    if (forcedDpi > 0) {
+                        return forcedDpi;
+                    }
+                    // HDMI EDIDs on x86/PC often report absurd physical sizes, so the base
+                    // density path computes huge logical dpi. Opt out with
+                    // persist.sys.display.base_density_external=false (Bass Desktop default)
+                    // to use the product density instead.
+                    if (SystemProperties.getBoolean(
+                            "persist.sys.display.base_density_external", true)) {
+                        // Return 0 for external displays as the base density will be
+                        // calculated in the LogicalDisplay.
+                        return 0;
+                    }
+                    int productDpi = SystemProperties.getInt("ro.sf.lcd_density", 0);
+                    if (productDpi > 0) {
+                        return productDpi;
+                    }
                 }
                 return (int) (mStaticDisplayInfo.density * 160 + 0.5);
             }
