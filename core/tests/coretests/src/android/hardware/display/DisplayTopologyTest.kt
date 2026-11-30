@@ -22,16 +22,89 @@ import android.hardware.display.DisplayTopology.POSITION_BOTTOM
 import android.hardware.display.DisplayTopology.POSITION_LEFT
 import android.hardware.display.DisplayTopology.POSITION_TOP
 import android.hardware.display.DisplayTopology.POSITION_RIGHT
+import android.hardware.display.DisplayTopology.SECOND_DISPLAY_POSITION_PROP
+import android.os.SystemProperties
 import android.util.SparseArray
 import android.util.SparseIntArray
 import android.view.Display
 import com.google.common.truth.Truth.assertThat
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import androidx.core.util.size
 import org.junit.Assert.assertThrows
 
 class DisplayTopologyTest {
     private var topology = DisplayTopology()
+    private var previousSecondPositionProp: String? = null
+
+    @Before
+    fun setUp() {
+        // Force AOSP default so product props (e.g. Bass second_position=right) do not
+        // change addDisplay expectations in the rest of this suite.
+        previousSecondPositionProp = SystemProperties.get(SECOND_DISPLAY_POSITION_PROP, "")
+        SystemProperties.set(SECOND_DISPLAY_POSITION_PROP, "top")
+        topology = DisplayTopology()
+    }
+
+    @After
+    fun tearDown() {
+        SystemProperties.set(SECOND_DISPLAY_POSITION_PROP, previousSecondPositionProp ?: "")
+    }
+
+    @Test
+    fun parseSecondDisplayPosition() {
+        assertThat(DisplayTopology.parseSecondDisplayPosition(null)).isEqualTo(POSITION_TOP)
+        assertThat(DisplayTopology.parseSecondDisplayPosition("")).isEqualTo(POSITION_TOP)
+        assertThat(DisplayTopology.parseSecondDisplayPosition("top")).isEqualTo(POSITION_TOP)
+        assertThat(DisplayTopology.parseSecondDisplayPosition("right")).isEqualTo(POSITION_RIGHT)
+        assertThat(DisplayTopology.parseSecondDisplayPosition("left")).isEqualTo(POSITION_LEFT)
+        assertThat(DisplayTopology.parseSecondDisplayPosition("bottom")).isEqualTo(POSITION_BOTTOM)
+        assertThat(DisplayTopology.parseSecondDisplayPosition("nope")).isEqualTo(POSITION_TOP)
+    }
+
+    @Test
+    fun defaultSecondDisplayOffset_centersAlongSharedEdge() {
+        assertThat(DisplayTopology.defaultSecondDisplayOffset(
+            POSITION_TOP, /* parentWidthDp= */ 800f, /* parentHeightDp= */ 600f,
+            /* childWidthDp= */ 1000f, /* childHeightDp= */ 1500f))
+            .isEqualTo(800f / 2f - 1000f / 2f)
+        assertThat(DisplayTopology.defaultSecondDisplayOffset(
+            POSITION_RIGHT, /* parentWidthDp= */ 800f, /* parentHeightDp= */ 600f,
+            /* childWidthDp= */ 1000f, /* childHeightDp= */ 1500f))
+            .isEqualTo(600f / 2f - 1500f / 2f)
+        assertThat(DisplayTopology.defaultSecondDisplayOffset(
+            POSITION_LEFT, /* parentWidthDp= */ 800f, /* parentHeightDp= */ 600f,
+            /* childWidthDp= */ 1000f, /* childHeightDp= */ 1500f))
+            .isEqualTo(600f / 2f - 1500f / 2f)
+        assertThat(DisplayTopology.defaultSecondDisplayOffset(
+            POSITION_BOTTOM, /* parentWidthDp= */ 800f, /* parentHeightDp= */ 600f,
+            /* childWidthDp= */ 1000f, /* childHeightDp= */ 1500f))
+            .isEqualTo(800f / 2f - 1000f / 2f)
+    }
+
+    @Test
+    fun addTwoDisplays_secondPositionRight() {
+        SystemProperties.set(SECOND_DISPLAY_POSITION_PROP, "right")
+        topology = DisplayTopology()
+
+        val displayId1 = 1
+        val width1 = 800
+        val height1 = 600
+        val displayId2 = 2
+        val width2 = 1000
+        val height2 = 1500
+        val density = 160
+
+        topology.addDisplay(displayId1, width1, height1, density)
+        topology.addDisplay(displayId2, width2, height2, density)
+
+        val display1 = topology.root!!
+        val display2 = display1.children[0]
+        verifyDisplay(display1, displayId1, width1, height1, density, noOfChildren = 1)
+        verifyDisplay(display2, displayId2, width2, height2, density, POSITION_RIGHT,
+            offset = height1 / 2f - height2 / 2f, noOfChildren = 0)
+    }
 
     @Test
     fun addOneDisplay() {

@@ -25,6 +25,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Parcel;
 import android.os.Parcelable;
+import android.os.SystemProperties;
 import android.util.DisplayMetrics;
 import android.util.IndentingPrintWriter;
 import android.util.MathUtils;
@@ -59,6 +60,15 @@ public final class DisplayTopology implements Parcelable {
     private static final String TAG = "DisplayTopology";
     private static final float EPSILON = 0.0001f;
     private static final float MAX_GAP = 5;
+
+    /**
+     * Controls where the second display is attached relative to the primary when a topology is
+     * first created. Valid values: {@code top} (AOSP default), {@code right}, {@code left},
+     * {@code bottom}. Invalid or empty values fall back to {@code top}.
+     * @hide
+     */
+    public static final String SECOND_DISPLAY_POSITION_PROP =
+            "persist.sys.display.topology.second_position";
 
     // Constants denoting position of a display relative to another display.
     /** @hide */
@@ -187,8 +197,9 @@ public final class DisplayTopology implements Parcelable {
 
     /**
      * Add a display to the topology.
-     * If this is the second display in the topology, it will be placed above the first display.
-     * Subsequent displays will be places to the left or right of the second display.
+     * If this is the second display in the topology, it is placed according to
+     * {@link #SECOND_DISPLAY_POSITION_PROP} (default: above the first display).
+     * Subsequent displays are placed to the right of the rightmost display.
      * @param displayId The logical display ID
      * @param logicalWidth The new width
      * @param logicalHeight The new height
@@ -206,11 +217,14 @@ public final class DisplayTopology implements Parcelable {
                     /* offset= */ 0);
             mPrimaryDisplayId = displayId;
         } else if (mRoot.mChildren.isEmpty()) {
-            // This is the 2nd display. Align the middles of the top and bottom edges.
-            float width = pxToDp(logicalWidth, logicalDensity);
-            float offset = mRoot.getWidth() / 2 - width / 2;
+            // 2nd display: position from prop; center along the shared edge.
+            @Position int position = getDefaultSecondDisplayPosition();
+            float childWidthDp = pxToDp(logicalWidth, logicalDensity);
+            float childHeightDp = pxToDp(logicalHeight, logicalDensity);
+            float offset = defaultSecondDisplayOffset(position, mRoot.getWidth(), mRoot.getHeight(),
+                    childWidthDp, childHeightDp);
             TreeNode display = new TreeNode(
-                    displayId, logicalWidth, logicalHeight, logicalDensity, POSITION_TOP, offset);
+                    displayId, logicalWidth, logicalHeight, logicalDensity, position, offset);
             mRoot.mChildren.add(display);
         } else {
             TreeNode rightMostDisplay = findRightMostDisplay(mRoot, mRoot.getWidth()).first;
@@ -219,6 +233,46 @@ public final class DisplayTopology implements Parcelable {
                     /* offset= */ 0);
             rightMostDisplay.mChildren.add(newDisplay);
         }
+    }
+
+    /**
+     * @hide
+     */
+    @VisibleForTesting
+    @Position
+    static int getDefaultSecondDisplayPosition() {
+        return parseSecondDisplayPosition(
+                SystemProperties.get(SECOND_DISPLAY_POSITION_PROP, /* def= */ "top"));
+    }
+
+    /**
+     * @hide
+     */
+    @VisibleForTesting
+    @Position
+    static int parseSecondDisplayPosition(@Nullable String value) {
+        if (value == null) {
+            return POSITION_TOP;
+        }
+        return switch (value) {
+            case "right" -> POSITION_RIGHT;
+            case "left" -> POSITION_LEFT;
+            case "bottom" -> POSITION_BOTTOM;
+            default -> POSITION_TOP;
+        };
+    }
+
+    /**
+     * Center the child along the edge shared with the parent for the given position.
+     * @hide
+     */
+    @VisibleForTesting
+    static float defaultSecondDisplayOffset(@Position int position, float parentWidthDp,
+            float parentHeightDp, float childWidthDp, float childHeightDp) {
+        return switch (position) {
+            case POSITION_LEFT, POSITION_RIGHT -> parentHeightDp / 2f - childHeightDp / 2f;
+            default -> parentWidthDp / 2f - childWidthDp / 2f;
+        };
     }
 
     /**
