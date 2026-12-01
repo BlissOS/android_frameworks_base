@@ -198,7 +198,7 @@ public final class DisplayTopology implements Parcelable {
     /**
      * Add a display to the topology.
      * If this is the second display in the topology, it is placed according to
-     * {@link #SECOND_DISPLAY_POSITION_PROP} (default: above the first display).
+     * {@link #SECOND_DISPLAY_POSITION_PROP} (default: right of the first display).
      * Subsequent displays are placed to the right of the rightmost display.
      * @param displayId The logical display ID
      * @param logicalWidth The new width
@@ -241,8 +241,10 @@ public final class DisplayTopology implements Parcelable {
     @VisibleForTesting
     @Position
     static int getDefaultSecondDisplayPosition() {
+        // Bass/PC desktop defaults to right; override with
+        // persist.sys.display.topology.second_position={top|right|left|bottom}.
         return parseSecondDisplayPosition(
-                SystemProperties.get(SECOND_DISPLAY_POSITION_PROP, /* def= */ "top"));
+                SystemProperties.get(SECOND_DISPLAY_POSITION_PROP, /* def= */ "right"));
     }
 
     /**
@@ -252,13 +254,13 @@ public final class DisplayTopology implements Parcelable {
     @Position
     static int parseSecondDisplayPosition(@Nullable String value) {
         if (value == null) {
-            return POSITION_TOP;
+            return POSITION_RIGHT;
         }
         return switch (value) {
-            case "right" -> POSITION_RIGHT;
+            case "top" -> POSITION_TOP;
             case "left" -> POSITION_LEFT;
             case "bottom" -> POSITION_BOTTOM;
-            default -> POSITION_TOP;
+            default -> POSITION_RIGHT;
         };
     }
 

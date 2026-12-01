@@ -54,13 +54,13 @@ class DisplayTopologyTest {
 
     @Test
     fun parseSecondDisplayPosition() {
-        assertThat(DisplayTopology.parseSecondDisplayPosition(null)).isEqualTo(POSITION_TOP)
-        assertThat(DisplayTopology.parseSecondDisplayPosition("")).isEqualTo(POSITION_TOP)
+        assertThat(DisplayTopology.parseSecondDisplayPosition(null)).isEqualTo(POSITION_RIGHT)
+        assertThat(DisplayTopology.parseSecondDisplayPosition("")).isEqualTo(POSITION_RIGHT)
         assertThat(DisplayTopology.parseSecondDisplayPosition("top")).isEqualTo(POSITION_TOP)
         assertThat(DisplayTopology.parseSecondDisplayPosition("right")).isEqualTo(POSITION_RIGHT)
         assertThat(DisplayTopology.parseSecondDisplayPosition("left")).isEqualTo(POSITION_LEFT)
         assertThat(DisplayTopology.parseSecondDisplayPosition("bottom")).isEqualTo(POSITION_BOTTOM)
-        assertThat(DisplayTopology.parseSecondDisplayPosition("nope")).isEqualTo(POSITION_TOP)
+        assertThat(DisplayTopology.parseSecondDisplayPosition("nope")).isEqualTo(POSITION_RIGHT)
     }
 
     @Test
